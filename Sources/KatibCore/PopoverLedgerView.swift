@@ -60,7 +60,7 @@ public struct PopoverLedgerActions {
 }
 
 /// Popover body, direction A "776 Ledger": today's words large, dotted-leader
-/// rows, the last dictation with a purple rule, the 776 mark in the footer.
+/// rows, the last dictation with a purple rule (the footer mark was removed 2026-11-26).
 /// Banners (update, permissions) and the clipboard list are slots, because
 /// they depend on live managers that live in the app target.
 public struct PopoverLedgerView<Banners: View, ClipboardBody: View>: View {
@@ -100,7 +100,7 @@ public struct PopoverLedgerView<Banners: View, ClipboardBody: View>: View {
             Rule776()
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 Text(data.figures.wordsText)
-                    .font(Type776.font(46)).tracking(-2.3).monospacedDigit().foregroundColor(p.ink)
+                    .font(Type776.font(34)).tracking(-1.6).monospacedDigit().foregroundColor(p.ink)
                 Text("words dictated").font(Type776.font(13)).foregroundColor(p.muted)
             }
             .padding(.top, 12).padding(.bottom, 8)
@@ -208,7 +208,6 @@ public struct PopoverLedgerView<Banners: View, ClipboardBody: View>: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            Mark776(width: 26)
             Spacer()
             Label776("Hold \(data.hotkeyName)", size: 9.5, color: p.muted)
             Button(action: actions.quit) { Label776("Quit", size: 9.5, color: p.ink) }
