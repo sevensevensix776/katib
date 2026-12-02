@@ -65,7 +65,7 @@ Katib refuses to paste into password fields, and when the frontmost app changed 
 | Source | What is matched | Opens |
 |---|---|---|
 | Commands | Katib's actions (dictation, clipboard, screenshot, window snaps…), fuzzy and ranked by use | Runs the action |
-| Settings | The System Settings panes Katib needs (Accessibility, Microphone, Speech, Screen Recording…) | That pane |
+| Settings | System Settings panes: the ones Katib needs (Accessibility, Microphone, Speech, Screen Recording…) and common ones (Displays, Wi-Fi, Bluetooth, Sound). Type `displays`, `wifi`, `bluetooth` or `sound` and that pane ranks first. | That pane |
 | Apps | App names in `/Applications`, `/System/Applications`, `~/Applications` and user-facing CoreServices apps | The app |
 | Plugins | Whatever each search plugin returns, under the plugin's own header | The hit's URL |
 | Files | File and folder **names** under your home folder (Spotlight), top 10 by recent change | The default app |
