@@ -213,7 +213,43 @@ extension AppDelegate {
                 keywords: ["notifications", "alerts", "banner"],
                 symbol: "bell",
                 section: .settings
-            ) { SettingsPane.notifications.open() }
+            ) { SettingsPane.notifications.open() },
+
+            KatibCommand(
+                id: "katib.settings.displays",
+                title: "Open Displays Settings",
+                subtitle: "Resolution, arrangement, brightness, night shift",
+                keywords: ["display", "displays", "monitor", "monitors", "resolution", "brightness", "night shift", "screen", "arrangement"],
+                symbol: "display",
+                section: .settings
+            ) { SettingsPane.displays.open() },
+
+            KatibCommand(
+                id: "katib.settings.wifi",
+                title: "Open Wi-Fi Settings",
+                subtitle: "Networks and joining",
+                keywords: ["wifi", "wi-fi", "wireless", "network", "networks", "internet"],
+                symbol: "wifi",
+                section: .settings
+            ) { SettingsPane.wifi.open() },
+
+            KatibCommand(
+                id: "katib.settings.bluetooth",
+                title: "Open Bluetooth Settings",
+                subtitle: "Paired devices and connections",
+                keywords: ["bluetooth", "pair", "pairing", "devices", "headphones", "airpods"],
+                symbol: "wave.3.right",
+                section: .settings
+            ) { SettingsPane.bluetooth.open() },
+
+            KatibCommand(
+                id: "katib.settings.sound",
+                title: "Open Sound Settings",
+                subtitle: "Output and input devices, volume",
+                keywords: ["sound", "audio", "volume", "output", "input", "speaker", "speakers"],
+                symbol: "speaker.wave.2",
+                section: .settings
+            ) { SettingsPane.sound.open() }
         ]
     }
 

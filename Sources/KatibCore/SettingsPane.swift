@@ -22,6 +22,10 @@ public enum SettingsPane: String, CaseIterable, Sendable {
     case keyboard
     case loginItems
     case notifications
+    case displays
+    case wifi
+    case bluetooth
+    case sound
 
     public var title: String {
         switch self {
@@ -34,6 +38,10 @@ public enum SettingsPane: String, CaseIterable, Sendable {
         case .keyboard: return "Keyboard"
         case .loginItems: return "Login Items"
         case .notifications: return "Notifications"
+        case .displays: return "Displays"
+        case .wifi: return "Wi-Fi"
+        case .bluetooth: return "Bluetooth"
+        case .sound: return "Sound"
         }
     }
 
@@ -51,6 +59,10 @@ public enum SettingsPane: String, CaseIterable, Sendable {
         case .keyboard: path = "com.apple.Keyboard-Settings.extension"
         case .loginItems: path = "com.apple.LoginItems-Settings.extension"
         case .notifications: path = "com.apple.Notifications-Settings.extension"
+        case .displays: path = "com.apple.Displays-Settings.extension"
+        case .wifi: path = "com.apple.wifi-settings-extension"
+        case .bluetooth: path = "com.apple.BluetoothSettings"
+        case .sound: path = "com.apple.Sound-Settings.extension"
         }
         // Every path above is a fixed ASCII literal, so this cannot fail.
         return URL(string: base + path)!
