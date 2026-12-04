@@ -8,10 +8,19 @@ public enum SettingsPaneCommands {
     public static func systemSettingsCommands() -> [KatibCommand] {
         [
             KatibCommand(
+                id: "katib.settings.privacySecurity",
+                title: "Open Privacy & Security Settings",
+                subtitle: "Every app permission: accessibility, input monitoring, microphone, screen recording",
+                keywords: ["privacy", "security", "privacy & security", "permissions", "tcc", "filevault"],
+                symbol: "lock.shield",
+                section: .settings
+            ) { SettingsPane.privacySecurity.open() },
+
+            KatibCommand(
                 id: "katib.permission.accessibility",
                 title: "Open Accessibility Settings",
                 subtitle: "Required for paste + global hotkeys. macOS 27 calls it Device Control and Data Access",
-                keywords: ["access", "accessibility", "ax", "permission", "paste", "hotkey", "tcc"],
+                keywords: ["access", "accessibility", "ax", "permission", "paste", "hotkey", "tcc", "privacy"],
                 symbol: "hand.raised",
                 section: .settings
             ) { SettingsPane.accessibility.open() },
@@ -47,7 +56,7 @@ public enum SettingsPaneCommands {
                 id: "katib.permission.inputMonitoring",
                 title: "Open Input Monitoring Settings",
                 subtitle: "Snippet expansion and drag-to-snap watch keys and the mouse",
-                keywords: ["input", "monitoring", "keyboard", "listen", "permission", "tcc"],
+                keywords: ["input", "monitoring", "keyboard", "listen", "permission", "tcc", "privacy"],
                 symbol: "keyboard",
                 section: .settings
             ) { SettingsPane.inputMonitoring.open() },

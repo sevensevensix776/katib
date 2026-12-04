@@ -13,6 +13,7 @@ import Foundation
 /// still works too). macOS 27 renamed Accessibility to "Device Control and
 /// Data Access" and folds Apple Intelligence into the Siri pane.
 public enum SettingsPane: String, CaseIterable, Sendable {
+    case privacySecurity
     case accessibility
     case inputMonitoring
     case microphone
@@ -29,6 +30,7 @@ public enum SettingsPane: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
+        case .privacySecurity: return "Privacy & Security"
         case .accessibility: return "Device Control and Data Access"
         case .inputMonitoring: return "Input Monitoring"
         case .microphone: return "Microphone"
@@ -50,6 +52,7 @@ public enum SettingsPane: String, CaseIterable, Sendable {
         let privacy = "com.apple.settings.PrivacySecurity.extension"
         let path: String
         switch self {
+        case .privacySecurity: path = privacy
         case .accessibility: path = "\(privacy)?Privacy_Accessibility"
         case .inputMonitoring: path = "\(privacy)?Privacy_ListenEvent"
         case .microphone: path = "\(privacy)?Privacy_Microphone"
