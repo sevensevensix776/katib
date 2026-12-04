@@ -58,7 +58,7 @@ struct SnippetsSettingsPane: View {
             }
         }
         .formStyle(.grouped)
-        .tint(AppColors.bronze)
+        .tint(AppColors.accent)
         .sheet(item: $editor) { snippet in
             SnippetEditorSheet(
                 snippet: snippet,
@@ -106,7 +106,7 @@ struct SnippetsSettingsPane: View {
                                 .font(.system(.caption, design: .monospaced))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
-                                .background(AppColors.bronze.opacity(0.2), in: RoundedRectangle(cornerRadius: 3))
+                                .background(AppColors.selectionFill, in: RoundedRectangle(cornerRadius: 3))
                         }
                     }
                     Text(snippet.preview).font(.caption).foregroundColor(.secondary).lineLimit(1)

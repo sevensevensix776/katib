@@ -60,7 +60,7 @@ struct WindowSettingsPane: View {
             Section("Drag to snap") {
                 Toggle("Enable drag-to-snap at screen edges", isOn: $settings.windowDragSnapEnabled)
                 Text("""
-                    Drag a window's title bar toward a screen edge or corner — a bronze preview shows the target \
+                    Drag a window's title bar toward a screen edge or corner — a purple preview shows the target \
                     shape, release to snap. Uses a passive CGEvent tap so native window dragging keeps working.
                     """)
                     .font(.caption)
@@ -123,7 +123,7 @@ struct WindowSettingsPane: View {
             }
         }
         .formStyle(.grouped)
-        .tint(AppColors.bronze)
+        .tint(AppColors.accent)
         .confirmationDialog("Apply \(presetToApply.displayName)?",
                             isPresented: $showingPresetConfirm,
                             titleVisibility: .visible) {
@@ -339,10 +339,10 @@ struct HotkeyRecorderField: NSViewRepresentable {
         }
 
         override func draw(_ dirtyRect: NSRect) {
-            // Subtle bronze border to indicate we're recording.
+            // Subtle purple border to indicate we're recording.
             let rect = bounds.insetBy(dx: 1, dy: 1)
             let path = NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5)
-            AppColors.bronzeNSColor.withAlphaComponent(0.9).setStroke()
+            AppColors.accentNSColor.withAlphaComponent(0.9).setStroke()
             path.lineWidth = 1.5
             path.stroke()
 

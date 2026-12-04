@@ -64,7 +64,7 @@ struct KeyboardHint: View {
 
     private func key(_ key: Key) -> some View {
         let on = lit.contains(key.id)
-        let fill: Color = on ? (held ? AppColors.bronze : AppColors.bronze.opacity(0.8)) : Color.primary.opacity(0.06)
+        let fill: Color = on ? (held ? AppColors.accent : AppColors.accent.opacity(0.8)) : Color.primary.opacity(0.06)
         return VStack(spacing: 0) {
             Text(key.label).font(.system(size: key.label.count > 1 ? 7 : 10))
             if let sub = key.sub { Text(sub).font(.system(size: 6)) }
@@ -72,9 +72,9 @@ struct KeyboardHint: View {
         .foregroundColor(on ? .white : .secondary)
         .frame(width: width(key.width), height: unit)
         .background(RoundedRectangle(cornerRadius: 5).fill(fill))
-        .overlay(RoundedRectangle(cornerRadius: 5).stroke(on ? AppColors.bronze : Color.primary.opacity(0.15)))
+        .overlay(RoundedRectangle(cornerRadius: 5).stroke(on ? AppColors.accent : Color.primary.opacity(0.15)))
         .scaleEffect(on && held ? 0.92 : 1)
-        .shadow(color: on && held ? AppColors.bronze.opacity(0.6) : .clear, radius: 8)
+        .shadow(color: on && held ? AppColors.accent.opacity(0.6) : .clear, radius: 8)
         .animation(.easeOut(duration: 0.12), value: held)
     }
 

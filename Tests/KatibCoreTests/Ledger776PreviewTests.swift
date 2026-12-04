@@ -66,3 +66,45 @@ final class Ledger776PreviewTests: XCTestCase {
         }
     }
 }
+
+/// Mock of the palette's selected row, drawn from the same tokens the panel
+/// uses (selectionFill, accentIcon, ink). Not the live panel: that is an
+/// AppKit window in the executable target. Writes palette-row-{before,after}-{light,dark}.png
+/// when KATIB_PURPLE_PREVIEW=<dir> is set. "Before" is the old bronze wash.
+@MainActor
+final class PaletteRowPreviewTests: XCTestCase {
+    private func row(_ title: String, _ icon: String, selected: Bool, scheme: ColorScheme, old: Bool) -> some View {
+        let p = Palette776.for(scheme)
+        let bronze = Color(red: 0.78, green: 0.58, blue: 0.32)
+        let fill = old ? bronze.opacity(0.2) : p.selectionFill
+        let iconColor = selected ? (old ? bronze : p.accentIcon) : p.muted
+        return HStack(spacing: 10) {
+            Image(systemName: icon).foregroundColor(iconColor).frame(width: 22)
+            Text(title).font(Type776.font(14)).foregroundColor(p.ink)
+            Spacer()
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7).frame(width: 360)
+        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? fill : .clear))
+    }
+
+    func testWritePreviewWhenAsked() throws {
+        guard let dir = ProcessInfo.processInfo.environment["KATIB_PURPLE_PREVIEW"] else { return }
+        for (sname, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            for (vname, old) in [("before", true), ("after", false)] {
+                let p = Palette776.for(scheme)
+                let view = VStack(spacing: 2) {
+                    row("Open Privacy & Security Settings", "gearshape", selected: false, scheme: scheme, old: old)
+                    row("Dictation history", "text.bubble", selected: true, scheme: scheme, old: old)
+                    row("Snap window left", "rectangle.lefthalf.filled", selected: false, scheme: scheme, old: old)
+                }
+                .padding(10).background(p.bg).environment(\.colorScheme, scheme)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                let image = try XCTUnwrap(renderer.nsImage)
+                let rep = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation)))
+                try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: dir).appendingPathComponent("palette-row-\(vname)-\(sname).png"))
+            }
+        }
+    }
+}

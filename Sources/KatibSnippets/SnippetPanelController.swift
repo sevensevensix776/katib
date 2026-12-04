@@ -145,7 +145,7 @@ struct SnippetPickerView: View {
             Divider()
             footer
         }
-        .tint(AppColors.bronze)
+        .tint(AppColors.accent)
         .onAppear { searchFocused = true }
         .onChange(of: viewModel.search) { _, _ in selectedIndex = 0 }
         .background(
@@ -231,7 +231,7 @@ struct SnippetPickerView: View {
                             .font(.system(.caption, design: .monospaced))
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
-                            .background(AppColors.bronze.opacity(0.2), in: RoundedRectangle(cornerRadius: 3))
+                            .background(AppColors.selectionFill, in: RoundedRectangle(cornerRadius: 3))
                     }
                 }
                 Text(snippet.preview).font(.caption).foregroundColor(.secondary).lineLimit(2)
@@ -242,7 +242,7 @@ struct SnippetPickerView: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(index == selectedIndex ? AppColors.bronze.opacity(0.2) : Color.clear)
+                .fill(index == selectedIndex ? AppColors.selectionFill : Color.clear)
         )
         .padding(.horizontal, 6)
         .contentShape(Rectangle())

@@ -207,7 +207,7 @@ final class OverlaySelectionView: NSView {
         NSGraphicsContext.restoreGraphicsState()
 
         // Selection border.
-        AppColors.bronzeNSColor.setStroke()
+        AppColors.accentNSColor.setStroke()
         let path = NSBezierPath(rect: rect)
         path.lineWidth = 1.5
         path.stroke()

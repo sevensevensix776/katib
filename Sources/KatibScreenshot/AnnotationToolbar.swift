@@ -9,7 +9,7 @@ struct AnnotationToolbar: View {
     @ObservedObject var state: AnnotationState
 
     private let colorPalette: [Color] = [
-        AppColors.bronze,
+        AppColors.accent,
         .red,
         .orange,
         .yellow,
@@ -53,7 +53,7 @@ struct AnnotationToolbar: View {
                         .frame(width: 24, height: 24)
                         .background(
                             state.currentTool == tool
-                            ? AppColors.bronze.opacity(0.2)
+                            ? AppColors.selectionFill
                             : Color.clear,
                             in: RoundedRectangle(cornerRadius: 4)
                         )

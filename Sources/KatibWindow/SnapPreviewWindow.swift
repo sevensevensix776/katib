@@ -6,7 +6,7 @@ import KatibCore
 /// the duration of one drag — `show(frame:screen:)` creates/positions it,
 /// `hide()` orders it out.
 ///
-/// Visually: bronze-tinted fill with a thicker bronze border. Matches the
+/// Visually: purple-tinted fill with a thicker purple border. Matches the
 /// LiveIndicator + popover accent so the app reads as one piece.
 @MainActor
 final class SnapPreviewWindow {
@@ -72,16 +72,16 @@ final class SnapPreviewWindow {
 
 import SwiftUI
 
-/// The translucent rectangle itself — bronze tint, rounded corners, soft
+/// The translucent rectangle itself — purple tint, rounded corners, soft
 /// edge. Designed to read "this is a preview" without dominating what's
 /// underneath it.
 private struct PreviewOverlayView: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 8)
-            .fill(AppColors.bronze.opacity(0.18))
+            .fill(AppColors.selectionFill)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(AppColors.bronze.opacity(0.75), lineWidth: 2)
+                    .stroke(AppColors.accent.opacity(0.75), lineWidth: 2)
             )
             .padding(4)
     }

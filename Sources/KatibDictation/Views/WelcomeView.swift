@@ -101,7 +101,7 @@ public struct WelcomeView: View {
         VStack(spacing: 12) {
             Image(systemName: "waveform.circle.fill")
                 .font(.system(size: 40))
-                .foregroundColor(AppColors.bronze)
+                .foregroundColor(AppColors.accent)
             Text(state.step.title)
                 .font(.title)
                 .fontWeight(.semibold)
@@ -122,7 +122,7 @@ public struct WelcomeView: View {
         HStack(spacing: 8) {
             ForEach(OnboardingState.Step.allCases, id: \.self) { step in
                 Circle()
-                    .fill(step == state.step ? AppColors.bronze : Color.secondary.opacity(0.25))
+                    .fill(step == state.step ? AppColors.accent : Color.secondary.opacity(0.25))
                     .frame(width: 7, height: 7)
             }
         }
@@ -186,7 +186,7 @@ public struct WelcomeView: View {
             HStack(spacing: 8) {
                 Text(testStatus)
                     .font(.caption)
-                    .foregroundColor(transcriber.isRecording ? AppColors.bronze : .secondary)
+                    .foregroundColor(transcriber.isRecording ? AppColors.accent : .secondary)
                 // Setup gives up on a failed model download; let the user
                 // retry here instead of restarting Katib.
                 if !transcriber.isReady && transcriber.statusMessage.localizedCaseInsensitiveContains("failed") {
@@ -239,7 +239,7 @@ public struct WelcomeView: View {
             HStack(spacing: 10) {
                 Image(systemName: state.screenshotTaken ? "checkmark.circle.fill" : "camera.viewfinder")
                     .font(.title2)
-                    .foregroundColor(state.screenshotTaken ? .green : AppColors.bronze)
+                    .foregroundColor(state.screenshotTaken ? .green : AppColors.accent)
                 Text(state.screenshotTaken ? "Got it. The picture is on your clipboard." : "Waiting for a screenshot…")
                     .font(.callout)
             }
@@ -288,7 +288,7 @@ public struct WelcomeView: View {
                 Text(state.primaryButtonLabel).frame(minWidth: 140)
             }
             .buttonStyle(.borderedProminent)
-            .tint(AppColors.bronze)
+            .tint(AppColors.accent)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
             .disabled(!state.canAdvance)
@@ -302,13 +302,13 @@ public struct WelcomeView: View {
     private func usageStep(number: Int, title: String, detail: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Circle()
-                .fill(AppColors.bronze.opacity(0.18))
+                .fill(AppColors.selectionFill)
                 .frame(width: 26, height: 26)
                 .overlay(
                     Text("\(number)")
                         .font(.callout)
                         .fontWeight(.semibold)
-                        .foregroundColor(AppColors.bronze)
+                        .foregroundColor(AppColors.accent)
                 )
             VStack(alignment: .leading, spacing: 2) {
                 Text(.init(title)).font(.body)
@@ -342,7 +342,7 @@ public struct WelcomeView: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
                 .font(.body)
-                .foregroundColor(AppColors.bronze)
+                .foregroundColor(AppColors.accent)
                 .frame(width: 24)
             Text(.init(text)).font(.callout)
             Spacer()

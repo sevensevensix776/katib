@@ -265,15 +265,15 @@ struct LiveIndicatorView: View {
         }
     }
 
-    // MARK: - Background (dark charcoal + bronze)
+    // MARK: - Background (776 ink + purple)
 
     private var backgroundView: some View {
         RoundedRectangle(cornerRadius: 14)
             .fill(
                 LinearGradient(
                     colors: [
-                        Color(red: 0.18, green: 0.16, blue: 0.15),
-                        Color(red: 0.1, green: 0.08, blue: 0.08)
+                        Palette776.dark.box,
+                        Palette776.dark.bg
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -281,7 +281,7 @@ struct LiveIndicatorView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
-                    .stroke(AppColors.bronze.opacity(0.35), lineWidth: 0.5)
+                    .stroke(Palette776.dark.purple.opacity(0.5), lineWidth: 0.5)
             )
             .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 4)
     }
@@ -396,7 +396,7 @@ struct DurationTimer: View {
     }
 }
 
-// MARK: - Waveform (bronze bars responding to audio level)
+// MARK: - Waveform (lavender bars responding to audio level)
 
 struct WaveformView: View {
     @ObservedObject var transcriber: StreamingTranscriber
@@ -409,7 +409,7 @@ struct WaveformView: View {
                     let height = max(3, levels[i] * geo.size.height)
                     let opacity = 0.5 + (levels[i] * 0.5)
                     RoundedRectangle(cornerRadius: 1)
-                        .fill(Color(red: 0.85, green: 0.65, blue: 0.4).opacity(opacity))
+                        .fill(Palette776.dark.accentIcon.opacity(opacity))
                         .frame(width: 2, height: height)
                         .animation(.easeOut(duration: 0.08), value: levels[i])
                 }
@@ -435,8 +435,8 @@ struct SpinnerView: View {
             .stroke(
                 AngularGradient(
                     colors: [
-                        Color(red: 0.85, green: 0.65, blue: 0.4).opacity(0.1),
-                        Color(red: 0.85, green: 0.65, blue: 0.4).opacity(0.9)
+                        Palette776.dark.accentIcon.opacity(0.1),
+                        Palette776.dark.accentIcon.opacity(0.9)
                     ],
                     center: .center
                 ),

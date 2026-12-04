@@ -309,7 +309,7 @@ private struct CommandPaletteView: View {
             Divider()
             footer
         }
-        .tint(AppColors.bronze)
+        .tint(AppColors.accent)
         .onAppear {
             searchFocused = true
             if !query.isEmpty {   // opened with -paletteQuery
@@ -353,7 +353,7 @@ private struct CommandPaletteView: View {
     private var searchField: some View {
         HStack(spacing: 10) {
             Image(systemName: "command")
-                .foregroundColor(AppColors.bronze)
+                .foregroundColor(AppColors.accent)
                 .font(.title3)
             TextField("Search actions, apps and files…", text: $query)
                 .textFieldStyle(.plain)
@@ -479,9 +479,9 @@ private struct CommandPaletteView: View {
     /// One color per source. System colors, so they adapt to dark mode.
     static func color(for source: PaletteSource) -> Color {
         switch source {
-        case .commands: return AppColors.bronze
-        case .settings: return .gray
-        case .apps: return .blue
+        case .commands: return AppColors.accent
+        case .settings: return Palette776.dark.muted
+        case .apps: return Palette776.dark.purpleText
         case .files: return .green
         case .plugin(_, _, let color): return pluginColor(color)
         }
@@ -540,7 +540,7 @@ private struct CommandPaletteView: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(index == selection ? AppColors.bronze.opacity(0.2) : Color.clear)
+                .fill(index == selection ? AppColors.selectionFill : Color.clear)
         )
         .padding(.horizontal, 6)
         .contentShape(Rectangle())
@@ -576,7 +576,7 @@ private struct CommandPaletteView: View {
                 .scaledToFit()
         } else {
             Image(systemName: cmd.symbol)
-                .foregroundColor(selected ? AppColors.bronze : Self.color(for: source).opacity(0.85))
+                .foregroundColor(selected ? AppColors.accent : Self.color(for: source).opacity(0.85))
         }
     }
 

@@ -183,7 +183,7 @@ public struct ClipboardPane: View {
         } else {
             Image(systemName: item.pinned ? "pin.fill" : "doc.on.clipboard")
                 .font(.caption2)
-                .foregroundColor(item.pinned ? AppColors.bronze : .secondary)
+                .foregroundColor(item.pinned ? AppColors.accent : .secondary)
                 .padding(.top, 2)
                 .frame(width: 24)
         }

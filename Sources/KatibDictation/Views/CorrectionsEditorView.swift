@@ -44,7 +44,7 @@ public struct CorrectionsEditorView: View {
             list
         }
         .frame(minWidth: 560, minHeight: 480)
-        .tint(AppColors.bronze)
+        .tint(AppColors.accent)
         .background(
             Button("Focus search") { searchFocused = true }
                 .keyboardShortcut("f", modifiers: .command)

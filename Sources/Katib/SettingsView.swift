@@ -68,7 +68,7 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(minWidth: 760, idealWidth: 860, minHeight: 560, idealHeight: 640)
-        .tint(AppColors.bronze)
+        .tint(AppColors.accent)
     }
 
     @ViewBuilder

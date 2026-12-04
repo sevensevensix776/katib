@@ -1,20 +1,22 @@
 import SwiftUI
 import AppKit
 
-/// Katib palette. Bronze-on-charcoal comes from the Live Indicator — this file
-/// propagates that accent everywhere else so the popover, settings, and
-/// corrections editor feel like one app rather than three.
+/// Katib's accent colours. They read the 776 palette (Theme776.swift), so
+/// the hex values live in one file. Purple is the one accent; selection is a
+/// soft purple wash, never a recoloured background.
 public enum AppColors {
-    /// Primary accent. Used for the menu bar status dot, tint on buttons, and
-    /// active sheet elements. Warm bronze reads as "scribe's notebook" — the
-    /// Katib name is Arabic for "The Scribe" (كاتب).
-    public static let bronze = Color(red: 0.78, green: 0.58, blue: 0.32)
+    /// Primary accent: toggles, progress, the icon of the selected row.
+    /// Purple on paper, lavender on ink; follows the appearance of its view.
+    public static let accent = Color(nsColor: Palette776.dynamicNSColor(\.accentIcon))
 
-    /// AppKit-friendly NSColor mirror for drawing inside NSView subclasses.
-    public static let bronzeNSColor = NSColor(red: 0.78, green: 0.58, blue: 0.32, alpha: 1.0)
+    /// AppKit mirror of `accent` for drawing inside NSView subclasses.
+    public static let accentNSColor = Palette776.dynamicNSColor(\.accentIcon)
 
-    /// Slightly lighter bronze for hover / pressed / selected states.
-    public static let bronzeHighlight = Color(red: 0.88, green: 0.68, blue: 0.40)
+    /// Soft purple behind the selected row or the active chip.
+    public static let selectionFill = Color(nsColor: Palette776.dynamicNSColor(\.selectionFill))
+
+    /// Keyboard-focus outline.
+    public static let focusRing = Color(nsColor: Palette776.dynamicNSColor(\.focusRing))
 
     /// Live-recording red, matches macOS's own screen-recording indicator.
     public static let recording = Color.red

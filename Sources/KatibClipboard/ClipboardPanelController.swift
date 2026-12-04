@@ -385,7 +385,7 @@ struct ClipboardPickerView: View {
             Divider()
             footer
         }
-        .tint(AppColors.bronze)
+        .tint(AppColors.accent)
         .onAppear { searchFocused = true }
         .onChange(of: viewModel.search) { _, _ in selectedIndex = 0 }
         .background(globalShortcuts)
@@ -437,7 +437,7 @@ struct ClipboardPickerView: View {
             } label: {
                 Image(systemName: viewModel.imagesOnly ? "photo.fill" : "photo")
                     .font(.system(size: 16))
-                    .foregroundColor(viewModel.imagesOnly ? AppColors.bronze : .secondary)
+                    .foregroundColor(viewModel.imagesOnly ? AppColors.accent : .secondary)
             }
             .buttonStyle(.plain)
             .help(viewModel.imagesOnly ? "Showing images only — click for all" : "Show images only")
@@ -521,7 +521,7 @@ struct ClipboardPickerView: View {
         .padding(.vertical, 10)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(isSelected ? AppColors.bronze.opacity(0.25) : Color.clear)
+                .fill(isSelected ? AppColors.selectionFill : Color.clear)
         )
         .padding(.horizontal, 8)
         .contentShape(Rectangle())
@@ -655,7 +655,7 @@ struct ClipboardPickerView: View {
                 if item.pinned {
                     Image(systemName: "pin.fill")
                         .font(.system(size: 8))
-                        .foregroundColor(AppColors.bronze)
+                        .foregroundColor(AppColors.accent)
                         .padding(2)
                         .background(Circle().fill(.background))
                         .offset(x: 4, y: 4)
@@ -665,7 +665,7 @@ struct ClipboardPickerView: View {
         } else {
             Image(systemName: item.pinned ? "pin.fill" : "doc.on.clipboard")
                 .font(.system(size: 14))
-                .foregroundColor(item.pinned ? AppColors.bronze : .secondary)
+                .foregroundColor(item.pinned ? AppColors.accent : .secondary)
                 .frame(width: 22, height: 22)
         }
     }

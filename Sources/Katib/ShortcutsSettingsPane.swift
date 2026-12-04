@@ -145,7 +145,7 @@ struct ShortcutsSettingsPane: View {
 
     private func glyph(_ symbol: String) -> some View {
         Image(systemName: symbol)
-            .foregroundColor(AppColors.bronze)
+            .foregroundColor(AppColors.accent)
             .frame(width: 22)
     }
 

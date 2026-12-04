@@ -271,7 +271,7 @@ struct AnnotationCanvas: View {
         ).insetBy(dx: -3, dy: -3)
         context.stroke(
             Path(roundedRect: bounds, cornerRadius: 4),
-            with: .color(AppColors.bronze),
+            with: .color(AppColors.accent),
             style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])
         )
     }

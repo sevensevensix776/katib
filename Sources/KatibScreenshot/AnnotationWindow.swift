@@ -187,7 +187,7 @@ private struct AnnotationEditorView: View {
             Divider()
             footer
         }
-        .tint(AppColors.bronze)
+        .tint(AppColors.accent)
     }
 
     private var footer: some View {

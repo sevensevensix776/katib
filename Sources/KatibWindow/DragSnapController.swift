@@ -16,7 +16,7 @@ import KatibCore
 ///    was previously snapped via Katib) and enter `tracking`. The window-
 ///    movement check is what distinguishes a real window drag from an
 ///    in-window drag like reordering Chrome tabs.
-/// 3. As the user drags near a screen edge or corner, a bronze preview
+/// 3. As the user drags near a screen edge or corner, a purple preview
 ///    overlay appears showing the target frame
 /// 4. On mouseUp inside a snap zone → the window snaps via WindowManager
 /// 5. On mouseUp elsewhere → the preview disappears, normal drag behavior

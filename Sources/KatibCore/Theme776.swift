@@ -30,6 +30,12 @@ public struct Palette776: Sendable {
     public let label: Color
     /// Not-ready / warning state. System orange, not a brand colour.
     public let warn: Color
+    /// Soft purple wash behind the selected row or the active chip.
+    public let selectionFill: Color
+    /// Keyboard-focus outline.
+    public let focusRing: Color
+    /// Icons and glyphs that carry the accent: purple on paper, lavender on ink.
+    public let accentIcon: Color
 
     private static func c(_ hex: UInt32, _ alpha: Double = 1) -> Color {
         Color(.sRGB,
@@ -42,14 +48,26 @@ public struct Palette776: Sendable {
     public static let dark = Palette776(
         bg: c(0x101110), box: c(0x1a1a19), ink: c(0xe7e6de), body: c(0xc9c8c0), muted: c(0xa6a69e),
         line: c(0xe7e6de, 0.16), rule: c(0xe7e6de, 0.55),
-        purple: c(0x776bce), purpleText: c(0xaca4e1), label: c(0xaca4e1), warn: .orange)
+        purple: c(0x776bce), purpleText: c(0xaca4e1), label: c(0xaca4e1), warn: .orange,
+        selectionFill: c(0x776bce, 0.22), focusRing: c(0xaca4e1, 0.7), accentIcon: c(0xaca4e1))
 
     public static let light = Palette776(
         bg: c(0xe7e6de), box: c(0xf4f3ee), ink: c(0x101110), body: c(0x3a3a37), muted: c(0x6f6e68),
         line: c(0x101110, 0.16), rule: c(0x101110, 0.8),
-        purple: c(0x776bce), purpleText: c(0x3c3776), label: c(0x6f6e68), warn: .orange)
+        purple: c(0x776bce), purpleText: c(0x3c3776), label: c(0x6f6e68), warn: .orange,
+        selectionFill: c(0x776bce, 0.14), focusRing: c(0x776bce, 0.7), accentIcon: c(0x776bce))
 
     public static func `for`(_ scheme: ColorScheme) -> Palette776 { scheme == .dark ? .dark : .light }
+
+    /// A palette colour that follows the effective appearance of whatever
+    /// draws it. For AppKit panels and helpers that have no ColorScheme in
+    /// hand; SwiftUI views that do have one read `for(_:)` instead.
+    public static func dynamicNSColor(_ token: KeyPath<Palette776, Color>) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor((isDark ? Palette776.dark : Palette776.light)[keyPath: token])
+        }
+    }
 
     /// Mark colours. The mark is drawn the same in both schemes.
     fileprivate static let markLavender = c(0xaca4e1)
