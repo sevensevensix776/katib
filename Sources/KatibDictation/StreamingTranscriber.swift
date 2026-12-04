@@ -18,6 +18,21 @@ public final class StreamingTranscriber: ObservableObject {
 
     public init() {}
 
+    // MARK: - Self-heal state (see HealPolicy)
+
+    /// Per-recording audio statistics from the tap (buffers, loud buffers).
+    private var audioStats = AudioStats()
+    /// Results the transcriber emitted in the current recording.
+    private var resultCount = 0
+    /// Times of earlier heal-worthy empty dictations, newest last.
+    private var healFailures: [Date] = []
+    /// Last time the speech stack was built or used.
+    private var lastActivity = Date()
+    private var isRebuilding = false
+    /// What the last stopRecording() decided. AppDelegate reads it when the
+    /// dictation came back empty, to pick the message.
+    public private(set) var lastHealAction: HealAction = .none
+
     private var audioEngine: AVAudioEngine?
     private var continuation: AsyncStream<AnalyzerInput>.Continuation?
     private var analyzer: SpeechAnalyzer?
@@ -88,6 +103,13 @@ public final class StreamingTranscriber: ObservableObject {
         }
         Logger.shared.log("Setup: mic granted")
 
+        await buildSpeechStack()
+    }
+
+    /// Everything a fresh launch builds after permissions: model check,
+    /// pre-warmed engine, cached optimal format. Also the heal path, so a
+    /// reset is exactly a fresh launch.
+    private func buildSpeechStack() async {
         statusMessage = "Checking speech model..."
         let probe = DictationTranscriber(
             locale: Locale(identifier: "en-US"),
@@ -122,17 +144,53 @@ public final class StreamingTranscriber: ObservableObject {
         Logger.shared.log("Pre-warmed: mic=\(micFormat.sampleRate)Hz, optimal=\(cachedOptimalFormat?.sampleRate ?? 0)Hz (\(prewarmMs)ms)")
 
         isReady = true
+        lastActivity = Date()
         statusMessage = "Ready — hold Right Option to speak"
         Logger.shared.log("Setup complete — ready")
+    }
+
+    /// Proactive heal. The 2026-12-03 failure showed up after ~3 days of
+    /// uptime. Checking here covers a long idle, a sleep and a wake alike
+    /// with no new observer, and costs one rebuild (~100 ms) on the first
+    /// dictation after 6 h.
+    private func rebuildIfIdle(traceID: String) async {
+        guard isReady, !isRecording, !isRebuilding,
+              HealPolicy.shouldRebuildIdle(lastActivity: lastActivity) else { return }
+        let idleH = Int(Date().timeIntervalSince(lastActivity) / 3600)
+        await rebuildSpeechStack(reason: "idle \(idleH)h", traceID: traceID)
+    }
+
+    private func beginHealTracking() {
+        lastActivity = Date()
+        audioStats = AudioStats()
+        resultCount = 0
+        lastHealAction = .none
+    }
+
+    /// Drop every long-lived speech object and build them again.
+    private func rebuildSpeechStack(reason: String, traceID: String) async {
+        isRebuilding = true
+        defer { isRebuilding = false }
+        isReady = false
+        cleanup()
+        prewarmEngine = nil
+        cachedOptimalFormat = nil
+        cachedMicSampleRate = 0
+        let start = Date()
+        await buildSpeechStack()
+        let ms = Int(Date().timeIntervalSince(start) * 1000)
+        Logger.shared.log("HEAL[\(traceID)]: speech stack rebuilt (\(reason), \(ms)ms, ready=\(isReady))")
     }
 
     // MARK: - Recording (synchronous entry point, awaitable)
 
     public func startRecording(traceID: String = TraceID.new()) async throws {
-        guard isReady, !isRecording else {
+        await rebuildIfIdle(traceID: traceID)
+        guard isReady, !isRecording, !isRebuilding else {
             Logger.shared.log("DICT[\(traceID)]: startRecording skipped (ready=\(isReady), recording=\(isRecording))")
             return
         }
+        beginHealTracking()
 
         currentTraceID = traceID
         let startTime = Date()
@@ -209,6 +267,7 @@ public final class StreamingTranscriber: ObservableObject {
             for try await result in transcriber.results {
                 let text = String(result.text.characters)
                 resultCount += 1
+                await MainActor.run { self?.resultCount = resultCount }
 
                 if resultCount == 1 {
                     let firstResultMs = Int(Date().timeIntervalSince(startTime) * 1000)
@@ -280,7 +339,8 @@ public final class StreamingTranscriber: ObservableObject {
             micFormat: micFormat,
             targetFormat: optimalFormat,
             continuation: cont,
-            levelUpdater: levelUpdater
+            levelUpdater: levelUpdater,
+            stats: audioStats
         )
 
         // Suspect call #2: AVAudioEngine.start() is documented as fast
@@ -397,6 +457,30 @@ public final class StreamingTranscriber: ObservableObject {
         audioLevel = 0
         currentTraceID = nil
 
+        // Heal check: real sound went in, nothing came out.
+        let stats = audioStats.snapshot()
+        if finalText == nil {
+            let action = HealPolicy.decide(
+                audioSeconds: duration,
+                buffers: stats.buffers,
+                loudBuffers: stats.loudBuffers,
+                resultCount: resultCount,
+                recentFailures: healFailures
+            )
+            lastHealAction = action
+            if action != .none {
+                healFailures.append(Date())
+                healFailures.removeAll { Date().timeIntervalSince($0) > HealPolicy.window }
+                let detail = String(format: "%.1fs audio, rms %.4f, %d/%d loud buffers", duration, stats.peakRMS, stats.loudBuffers, stats.buffers)
+                if action == .reset {
+                    Logger.shared.log("HEAL[\(traceID)]: transcriber reset after empty dictation (\(detail))")
+                    await rebuildSpeechStack(reason: "empty dictation", traceID: traceID)
+                } else {
+                    Logger.shared.log("HEAL[\(traceID)]: giving up after \(healFailures.count) empty dictations in 10 min (\(detail)); user must restart")
+                }
+            }
+        }
+
         let totalMs = Int(Date().timeIntervalSince(stopTime) * 1000)
         let summary = finalText.map { Logger.summarize($0) } ?? "empty"
         Logger.shared.log("DICT[\(traceID)]: stopRecording done in \(totalMs)ms (\(String(format: "%.1f", duration))s audio, \(summary))")
@@ -435,7 +519,8 @@ public final class StreamingTranscriber: ObservableObject {
         micFormat: AVAudioFormat,
         targetFormat: AVAudioFormat?,
         continuation: AsyncStream<AnalyzerInput>.Continuation,
-        levelUpdater: @escaping @Sendable (Float) -> Void
+        levelUpdater: @escaping @Sendable (Float) -> Void,
+        stats: AudioStats
     ) {
         // Buffer-flow counter — logs every 50 callbacks so we can distinguish
         // "analyzer is silent because no audio reached it" from "audio
@@ -470,12 +555,14 @@ public final class StreamingTranscriber: ObservableObject {
                     Logger.shared.log("audio tap: convert error \(error?.localizedDescription ?? "unknown")")
                 }
                 levelUpdater(calculateLevel(buffer))
+                stats.record(rms: calculateRMS(buffer))
             }
         } else {
             inputNode.installTap(onBus: 0, bufferSize: 4096, format: micFormat) { buffer, _ in
                 continuation.yield(AnalyzerInput(buffer: buffer))
                 bumpCount()
                 levelUpdater(calculateLevel(buffer))
+                stats.record(rms: calculateRMS(buffer))
             }
         }
     }
@@ -500,6 +587,15 @@ public final class StreamingTranscriber: ObservableObject {
 
     // MARK: - Audio Level (nonisolated — runs on audio thread)
 
+    nonisolated private static func calculateRMS(_ buffer: AVAudioPCMBuffer) -> Float {
+        guard let data = buffer.floatChannelData?[0] else { return 0 }
+        let count = Int(buffer.frameLength)
+        guard count > 0 else { return 0 }
+        var rms: Float = 0
+        vDSP_rmsqv(data, 1, &rms, vDSP_Length(count))
+        return rms
+    }
+
     nonisolated private static func calculateLevel(_ buffer: AVAudioPCMBuffer) -> Float {
         guard let data = buffer.floatChannelData?[0] else { return 0 }
         let count = Int(buffer.frameLength)
@@ -510,5 +606,29 @@ public final class StreamingTranscriber: ObservableObject {
         var mean: Float = 0
         vDSP_meamgv(data, 1, &mean, vDSP_Length(count))
         return min(mean * 10, 1.0)
+    }
+}
+
+/// Buffer counts and loudness from the audio thread, read once at stop.
+/// Lock-guarded because the tap runs off the main actor.
+final class AudioStats: @unchecked Sendable {
+    struct Snapshot { let buffers: Int; let loudBuffers: Int; let peakRMS: Float }
+    private let lock = NSLock()
+    private var buffers = 0
+    private var loudBuffers = 0
+    private var peakRMS: Float = 0
+
+    func record(rms: Float) {
+        lock.lock()
+        defer { lock.unlock() }
+        buffers += 1
+        if rms >= HealPolicy.loudRMS { loudBuffers += 1 }
+        peakRMS = max(peakRMS, rms)
+    }
+
+    func snapshot() -> Snapshot {
+        lock.lock()
+        defer { lock.unlock() }
+        return Snapshot(buffers: buffers, loudBuffers: loudBuffers, peakRMS: peakRMS)
     }
 }

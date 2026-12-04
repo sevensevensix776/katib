@@ -559,6 +559,46 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if settings.playFeedbackSounds { NSSound(named: "Basso")?.play() }
     }
 
+    // MARK: - Dictation stuck (HealPolicy gave up)
+
+    /// Three empty dictations with real audio inside 10 minutes: a speech-stack
+    /// reset did not help. Stay up until the user chooses.
+    private func showEmptyDictationNotice() {
+        switch transcriber.lastHealAction {
+        case .reset:
+            LiveIndicatorWindowController.shared.updateState(.error("Dictation reset — try again"))
+        case .giveUp:
+            LiveIndicatorWindowController.shared.hide()
+            showDictationStuckAlert()
+        case .none:
+            LiveIndicatorWindowController.shared.updateState(
+                .error("Didn't catch that — check your mic and try again.")
+            )
+        }
+    }
+
+    private func showDictationStuckAlert() {
+        Logger.shared.log("HEAL: showing persistent restart warning")
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Dictation is not working"
+        alert.informativeText = "Katib heard you but the speech engine returned nothing, three times in 10 minutes. Restarting Katib fixes it."
+        alert.addButton(withTitle: "Restart Katib")
+        alert.addButton(withTitle: "Not now")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        relaunchSelf()
+    }
+
+    private func relaunchSelf() {
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, error in
+            if let error { Logger.shared.log("HEAL: relaunch failed: \(error)") }
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
+    }
+
     // MARK: - Recording pulse
 
     /// Alternate menu bar icon between idle + recording every 500ms while
@@ -669,9 +709,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard let rawText = await transcriber.stopRecording() else {
             Logger.shared.log("No transcription result")
             testCallback?(nil)
-            LiveIndicatorWindowController.shared.updateState(
-                .error("Didn't catch that — check your mic and try again.")
-            )
+            showEmptyDictationNotice()
             if settings.playFeedbackSounds {
                 NSSound(named: "Basso")?.play()
             }
