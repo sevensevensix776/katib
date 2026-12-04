@@ -3,8 +3,20 @@
 #
 # Modes:
 #   ./build-app.sh              Local dev build. Signs with the team's
-#                               Developer ID when present, else ad-hoc.
-#                               No notarization, no DMG.
+#                               Developer ID; with no such certificate it
+#                               stops (see KATIB_ALLOW_ADHOC). No notarization,
+#                               no DMG.
+#
+#   --launch                    After the build, quit the running Katib and
+#                               open ./Katib.app. Waits for an open dictation.
+#
+#   --install                   After the build, copy the app to
+#                               /Applications/Katib.app (swap by rename), quit
+#                               Katib wherever it runs from, launch the
+#                               installed copy, and check katib.log for
+#                               "bootstrap done" (PASS/FAIL). One fixed path
+#                               on every Mac, so macOS privacy grants and the
+#                               login item always point at the same app.
 #
 #   --edition=<dir>             Build an edition (Katib plus a team's extras):
 #                                 <dir>/edition.json       {"sentryDSN": "...",
@@ -40,6 +52,8 @@
 #   SIGN_ID          Code signing identity (default: auto-detect)
 #   KATIB_TEAM_ID    Apple team whose Developer ID signs (default: 776's)
 #   KATIB_EDITION    Same as --edition=<dir>
+#   KATIB_ALLOW_ADHOC=1  Allow an ad-hoc signed build when no team cert is
+#                    found. Every rebuild then loses its macOS privacy grants.
 #   NOTARY_KEY_FILE  Path to AuthKey_XXX.p8 — turns on key-file mode
 #   NOTARY_KEY_ID    10-char App Store Connect key ID
 #   NOTARY_ISSUER    Issuer UUID from App Store Connect
@@ -54,15 +68,18 @@ VERSION="2.3.0"
 
 RELEASE=0
 LAUNCH=0
+INSTALL=0
+INSTALL_PATH="/Applications/${APP_NAME}.app"
 EDITION="${KATIB_EDITION:-}"
 for arg in "$@"; do
     case "$arg" in
         --release) RELEASE=1 ;;
         --launch)  LAUNCH=1 ;;
+        --install) INSTALL=1 ;;
         --edition=*) EDITION="${arg#--edition=}" ;;
         *)
             echo "Unknown flag: $arg"
-            echo "Usage: $0 [--release] [--launch] [--edition=<dir>]"
+            echo "Usage: $0 [--release] [--launch] [--install] [--edition=<dir>]"
             exit 1
             ;;
     esac
@@ -98,11 +115,21 @@ else
         | head -1 \
         | sed -E 's/.*"(.*)"/\1/')
     if [ -z "$SIGN_ID" ]; then
-        # No team cert (anyone building from source): ad-hoc. It runs, but
-        # macOS sees each rebuild as a new app, so privacy grants
-        # (Accessibility, Microphone) must be given again after a rebuild.
-        echo "No 'Developer ID Application' cert for team ${TEAM_ID}: signing ad-hoc."
-        echo "Each rebuild needs its privacy grants again. Set SIGN_ID or KATIB_TEAM_ID to use your own cert."
+        # Ad-hoc signing makes macOS see every rebuild as a new app: all
+        # privacy grants (Accessibility, Microphone, Screen Recording) are
+        # lost silently. So it is an error unless asked for by name.
+        if [ "${KATIB_ALLOW_ADHOC:-}" != "1" ]; then
+            echo "ERROR: no 'Developer ID Application' certificate for team ${TEAM_ID} in your Keychain."
+            echo "An ad-hoc build would drop every macOS privacy grant on each rebuild."
+            echo ""
+            echo "Fix, on the 776 Macs: install the 776 Developer ID Application certificate"
+            echo "(.p12 from the team's vault, double-click, then check with:"
+            echo "  security find-identity -v -p codesigning | grep 'Developer ID Application')."
+            echo "From source with your own team: KATIB_TEAM_ID=<your team> ./build-app.sh"
+            echo "Throwaway build, grants will be lost: KATIB_ALLOW_ADHOC=1 ./build-app.sh"
+            exit 1
+        fi
+        echo "WARNING: KATIB_ALLOW_ADHOC=1, signing ad-hoc. Privacy grants will be lost on every rebuild."
         SIGN_ID="-"
     fi
 fi
@@ -254,6 +281,30 @@ codesign "${BASE_FLAGS[@]}" --entitlements Katib.entitlements "${APP_NAME}.app"
 
 xattr -dr com.apple.quarantine "${APP_NAME}.app" 2>/dev/null || true
 
+# --- Verify the signature ----------------------------------------------------
+# macOS keys privacy grants on the designated requirement. If it does not name
+# the team, the next rebuild is a different app to TCC. Fail loudly here, not
+# after the grants vanish.
+echo "Verifying signature..."
+if ! codesign --verify --deep --strict "${APP_NAME}.app"; then
+    echo "ERROR: codesign --verify --deep --strict failed for ${APP_NAME}.app"
+    exit 1
+fi
+if [ "$SIGN_ID" != "-" ]; then
+    DESIGNATED=$(codesign -d -r- "${APP_NAME}.app" 2>&1 | grep '^designated' || true)
+    if ! printf '%s' "$DESIGNATED" | grep -q "$TEAM_ID" \
+       || ! printf '%s' "$DESIGNATED" | grep -q "$BUNDLE_ID"; then
+        echo "ERROR: the designated requirement does not name ${BUNDLE_ID} and team ${TEAM_ID}:"
+        echo "  ${DESIGNATED:-<none>}"
+        echo "macOS would treat this build as a new app and drop its privacy grants."
+        echo "Use the team's Developer ID (SIGN_ID, or KATIB_TEAM_ID for your own team)."
+        exit 1
+    fi
+    echo "  OK: ${DESIGNATED}"
+else
+    echo "  ad-hoc signature (KATIB_ALLOW_ADHOC=1): no team in the requirement"
+fi
+
 # --- Dev build: stop here ----------------------------------------------------
 
 if [ $RELEASE -eq 0 ]; then
@@ -269,10 +320,10 @@ if [ $RELEASE -eq 0 ]; then
     # tries to drain cleanly (SIGTERM, wait, then SIGKILL) but is not
     # bulletproof on every macOS build. Default to safe: print the launch
     # command, let the developer run it when ready.
-    if [ $LAUNCH -eq 0 ]; then
+    if [ $LAUNCH -eq 0 ] && [ $INSTALL -eq 0 ]; then
         echo ""
         echo "To run: open ${APP_NAME}.app"
-        echo "       (or pass --launch to auto-kill + relaunch)"
+        echo "       (or pass --launch to auto-kill + relaunch, --install to put it in /Applications)"
         echo "Logs:   tail -f ~/Library/Logs/Katib/katib.log"
         exit 0
     fi
@@ -335,10 +386,56 @@ if [ $RELEASE -eq 0 ]; then
         sleep 1
     fi
 
-    echo "Launching ${APP_NAME}..."
-    open "${APP_NAME}.app"
+    RUN_APP="${APP_NAME}.app"
+    if [ $INSTALL -eq 1 ]; then
+        # Copy beside the target, then two renames. A directory cannot be
+        # renamed over a non-empty one, so the old copy moves aside first;
+        # if the second rename fails it moves back.
+        echo "Installing to ${INSTALL_PATH}..."
+        STAGE="${INSTALL_PATH}.new.$$"
+        OLD="${INSTALL_PATH}.old.$$"
+        rm -rf "$STAGE" "$OLD"
+        ditto "${APP_NAME}.app" "$STAGE"
+        if ! codesign --verify --deep --strict "$STAGE"; then
+            echo "ERROR: the copy at $STAGE does not verify; leaving ${INSTALL_PATH} untouched."
+            rm -rf "$STAGE"
+            exit 1
+        fi
+        [ -d "$INSTALL_PATH" ] && mv "$INSTALL_PATH" "$OLD"
+        if ! mv "$STAGE" "$INSTALL_PATH"; then
+            echo "ERROR: could not move the new copy into place; restoring the old one."
+            [ -d "$OLD" ] && mv "$OLD" "$INSTALL_PATH"
+            rm -rf "$STAGE"
+            exit 1
+        fi
+        rm -rf "$OLD"
+        RUN_APP="$INSTALL_PATH"
+        # The login item is SMAppService.mainApp, which registers the app
+        # that is running. Launching from here re-registers it at this path
+        # (AppDelegate does so on every start when launch-at-login is on).
+    fi
+
+    LOG_LINES_BEFORE=0
+    [ -f "$KATIB_LOG" ] && LOG_LINES_BEFORE=$(wc -l < "$KATIB_LOG")
+    echo "Launching ${RUN_APP}..."
+    open "$RUN_APP"
     echo "Logs: tail -f ~/Library/Logs/Katib/katib.log"
-    exit 0
+
+    # Did it come up? "bootstrap done" is logged once mic, speech and
+    # accessibility are granted and the transcriber and hotkeys are live.
+    # Only lines written after the launch count.
+    echo -n "Waiting for 'bootstrap done' (up to 15 s)..."
+    for _ in $(seq 1 15); do
+        if [ -f "$KATIB_LOG" ] && tail -n +"$((LOG_LINES_BEFORE + 1))" "$KATIB_LOG" | grep -q "bootstrap done"; then
+            echo " PASS"
+            exit 0
+        fi
+        sleep 1
+    done
+    echo " FAIL"
+    echo "No 'bootstrap done' in ${KATIB_LOG} within 15 s. Last 10 lines:"
+    tail -n 10 "$KATIB_LOG" 2>/dev/null || echo "  (no log file)"
+    exit 1
 fi
 
 # --- Notarize ----------------------------------------------------------------

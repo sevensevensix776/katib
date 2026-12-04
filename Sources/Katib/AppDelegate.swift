@@ -125,6 +125,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.screenshotTestCallback?()
             }
 
+            // Login item: SMAppService.mainApp points at the app that last
+            // registered. After build-app.sh --install moves Katib to
+            // /Applications, register again from there (idempotent) so the
+            // login item never keeps an old repo path.
+            if settings.launchAtLogin, Bundle.main.bundleURL.path.hasPrefix("/Applications/") {
+                settings.launchAtLogin = true
+            }
+
             // Diagnostic keystroke tap — gated on debugTranscripts so
             // teammates don't get log spam. Syncs with the setting.
             KeystrokeDebugTap.shared.isEnabled = settings.debugTranscripts

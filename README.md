@@ -134,15 +134,18 @@ Plugins load at launch and each time the palette opens; Settings → Reload pick
 ## Build from source
 
 ```bash
-./build-app.sh                  # Katib.app (ad-hoc signed without a Developer ID cert)
-./build-app.sh --launch         # build, then quit and relaunch Katib (waits for an open dictation)
+./build-app.sh                  # Katib.app, signed with the team's Developer ID (stops if the cert is missing)
+./build-app.sh --launch         # build, then quit and relaunch Katib from ./Katib.app (waits for an open dictation)
+./build-app.sh --install        # build, copy to /Applications/Katib.app, quit Katib wherever it runs, launch the installed copy, print PASS/FAIL
 ./build-app.sh --release        # Developer ID, notarized, stapled DMG
 swift test                      # unit tests
 swiftlint                       # brew install swiftlint
 ./scripts/install-hooks.sh      # pre-commit hook: tests + lint
 ```
 
-An ad-hoc build runs fine, but macOS treats each rebuild as a new app, so you grant Accessibility and Microphone again after a rebuild. Signing with your own Developer ID (`SIGN_ID="Developer ID Application: …"` or `KATIB_TEAM_ID=<team>`) keeps the grants.
+macOS keys Accessibility, Microphone and Screen Recording grants on the app's signature, so a rebuild keeps them only when it is signed with the same Developer ID. The script therefore refuses to build ad-hoc: with no matching certificate it stops and says how to install one. Use your own team with `KATIB_TEAM_ID=<team>` (or `SIGN_ID="Developer ID Application: …"`). `KATIB_ALLOW_ADHOC=1` allows a throwaway ad-hoc build; every grant is lost on each rebuild. After signing, the script checks that the designated requirement names the bundle id and the team, and runs `codesign --verify --deep --strict`.
+
+`--install` is the one way both Macs run Katib: from `/Applications/Katib.app`, never from inside the repo (on the laptop `~/code` is a symlink, so the repo copy has two paths). It waits for an open dictation, quits any running Katib, swaps the new copy in by rename, launches it, and polls `~/Library/Logs/Katib/katib.log` for `bootstrap done` for 15 s (PASS, or FAIL with the last 10 log lines). Launch at login is `SMAppService.mainApp`; Katib re-registers it on start when it runs from `/Applications`, so the login item follows the install.
 
 `--release` needs a Developer ID Application certificate and notarization credentials:
 
