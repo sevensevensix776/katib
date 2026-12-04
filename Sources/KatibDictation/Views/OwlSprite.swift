@@ -14,12 +14,13 @@ import SwiftUI
 // Art is plain text so a diff shows the change. '.' is transparent.
 
 enum OwlPalette {
-    /// Body palette: 0x07 dark, 0x18 brown, 0x37 cream.
+    /// Body palette (776 purple, Asif 2026-12-04: "that owl is not purplish"; matches the violet app icon):
+    /// 0x03 deep violet, 0x13 violet, 0x33 lavender.
     /// Overlay palette: 0x27 orange, 0x30 white, 0x2C sky.
     static let colors: [Character: Color] = [
-        "D": Color(nesHex: 0x881400),
-        "B": Color(nesHex: 0xAC7C00),
-        "C": Color(nesHex: 0xFCE0A8),
+        "D": Color(nesHex: 0x4428BC),
+        "B": Color(nesHex: 0x6844FC),
+        "C": Color(nesHex: 0xD8B8F8),
         "Y": Color(nesHex: 0xFCA044),
         "W": Color(nesHex: 0xFCFCFC),
         "L": Color(nesHex: 0x3CBCFC)
