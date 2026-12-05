@@ -69,6 +69,7 @@ VERSION="2.3.0"
 RELEASE=0
 LAUNCH=0
 INSTALL=0
+INSTALL_LAPTOP=0
 INSTALL_PATH="/Applications/${APP_NAME}.app"
 EDITION="${KATIB_EDITION:-}"
 for arg in "$@"; do
@@ -76,10 +77,11 @@ for arg in "$@"; do
         --release) RELEASE=1 ;;
         --launch)  LAUNCH=1 ;;
         --install) INSTALL=1 ;;
+        --install-laptop) INSTALL_LAPTOP=1 ;;
         --edition=*) EDITION="${arg#--edition=}" ;;
         *)
             echo "Unknown flag: $arg"
-            echo "Usage: $0 [--release] [--launch] [--install] [--edition=<dir>]"
+            echo "Usage: $0 [--release] [--launch] [--install] [--install-laptop] [--edition=<dir>]"
             exit 1
             ;;
     esac
@@ -306,6 +308,33 @@ if [ "$SIGN_ID" != "-" ]; then
     echo "  OK: ${DESIGNATED}"
 else
     echo "  ad-hoc signature (KATIB_ALLOW_ADHOC=1): no team in the requirement"
+fi
+
+# --- Laptop install (--install-laptop) ----------------------------------------
+# The laptop cannot sign over ssh: codesign there fails with errSecInternalComponent because
+# its login keychain is locked to a non-GUI session (2026-12-04). So the Studio signs, and the
+# signed bundle is copied over: same team, same chip, so privacy grants carry over. The old
+# copy stays at /Applications/Katib.app.prev for one-step rollback.
+if [ $INSTALL_LAPTOP -eq 1 ]; then
+    LAPTOP="${KATIB_LAPTOP_HOST:-laptop}"
+    ZIP="$(mktemp -d)/${APP_NAME}.zip"
+    echo "Installing on ${LAPTOP}..."
+    ditto -c -k --keepParent "${APP_NAME}.app" "$ZIP"
+    scp -q "$ZIP" "${LAPTOP}:/tmp/${APP_NAME}.zip"
+    ssh "$LAPTOP" "set -e
+        rm -rf /tmp/katib-new && mkdir /tmp/katib-new
+        ditto -x -k /tmp/${APP_NAME}.zip /tmp/katib-new
+        codesign --verify --deep --strict /tmp/katib-new/${APP_NAME}.app
+        osascript -e 'tell application \"${APP_NAME}\" to quit' || true
+        sleep 3
+        rm -rf /Applications/${APP_NAME}.app.prev
+        [ -d /Applications/${APP_NAME}.app ] && mv /Applications/${APP_NAME}.app /Applications/${APP_NAME}.app.prev
+        mv /tmp/katib-new/${APP_NAME}.app /Applications/${APP_NAME}.app
+        open /Applications/${APP_NAME}.app
+        sleep 6
+        tail -1 ~/Library/Logs/Katib/katib.log | grep -q 'bootstrap done' && echo 'laptop: Katib ready' || echo 'laptop: no bootstrap line yet; check ~/Library/Logs/Katib/katib.log'"
+    rm -f "$ZIP"
+    [ $INSTALL -eq 0 ] && [ $LAUNCH -eq 0 ] && exit 0
 fi
 
 # --- Dev build: stop here ----------------------------------------------------
