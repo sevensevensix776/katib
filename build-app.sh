@@ -245,6 +245,9 @@ echo -n "APPL????" > "${APP_NAME}.app/Contents/PkgInfo"
 # first (inside-out), then the outer bundle.
 
 echo "Signing app bundle..."
+# codesign refuses a bundle carrying extended attributes ("resource fork, Finder information, or similar
+# detritus not allowed"); the laptop's build picked them up on 2026-12-04. Clear the bundle only, never the repo.
+xattr -cr "${APP_NAME}.app" 2>/dev/null || true
 
 BASE_FLAGS=(--force --sign "$SIGN_ID")
 if [ $RELEASE -eq 1 ]; then
