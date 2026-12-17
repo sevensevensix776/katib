@@ -257,7 +257,63 @@ public final class StreamingTranscriber: ObservableObject {
 
         // Accumulate results: finalized segments + current volatile segment
         // Results update liveText which is grabbed instantly on stop.
-        resultsTask = Task { [weak self] in
+        resultsTask = startResultsTask(transcriber: transcriber, traceID: traceID, startTime: startTime)
+
+        // Install audio tap (nonisolated to avoid MainActor crash on audio thread)
+        let levelUpdater: @Sendable (Float) -> Void = { [weak self] level in
+            Task { @MainActor in self?.audioLevel = level }
+        }
+        Self.installAudioTap(
+            on: inputNode,
+            micFormat: micFormat,
+            targetFormat: optimalFormat,
+            continuation: cont,
+            levelUpdater: levelUpdater,
+            stats: audioStats
+        )
+
+        // Suspect call #2: AVAudioEngine.start() is documented as fast
+        // but does sync hardware setup under the hood. On macOS 26 with
+        // certain Bluetooth audio devices it has been reported to hang
+        // briefly. Time it so any future wedge here is visible.
+        let engineStart = Date()
+        try engine.start()
+        let engineMs = Int(Date().timeIntervalSince(engineStart) * 1000)
+        Logger.shared.log("DICT[\(traceID)]: AVAudioEngine.start (\(engineMs)ms)")
+
+        // Subscribe to configuration-change notifications BEFORE marking
+        // isRecording=true. Mid-recording device disconnect (Bluetooth
+        // headphones, USB mic) is a known macOS 26 silent-fail mode —
+        // engine continues but buffers are empty. We abort + log so the
+        // failure shows up instead of producing a mysterious empty
+        // transcript. Observer is per-recording (registered here, removed
+        // in stop/cleanup) so we don't accumulate stale subscriptions.
+        // Observer block intentionally @Sendable + nonisolated dispatch
+        // back to MainActor — the notification fires from AVFoundation's
+        // own queue, same isolation pattern as the TCC fix.
+        let abortTraceID = traceID
+        audioConfigObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine,
+            queue: nil
+        ) { @Sendable [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isRecording else { return }
+                Logger.shared.log("DICT[\(abortTraceID)]: audio configuration changed (device unplugged?) — aborting")
+                self.cleanup()
+                self.onAudioConfigAbort?()
+            }
+        }
+
+        isRecording = true
+        recordingSetupComplete = true
+
+        let setupMs = Int(Date().timeIntervalSince(startTime) * 1000)
+        Logger.shared.log("DICT[\(traceID)]: LIVE (total setup \(setupMs)ms)")
+    }
+
+    private func startResultsTask(transcriber: DictationTranscriber, traceID: String, startTime: Date) -> Task<Void, Error> {
+        Task { [weak self] in
             var finalizedText = ""
             var currentVolatile = ""
             var resultCount = 0
@@ -329,58 +385,6 @@ public final class StreamingTranscriber: ObservableObject {
 
             Logger.shared.log("DICT[\(traceID)]: results stream ended (\(resultCount) results, \(segmentCount + 1) segments)")
         }
-
-        // Install audio tap (nonisolated to avoid MainActor crash on audio thread)
-        let levelUpdater: @Sendable (Float) -> Void = { [weak self] level in
-            Task { @MainActor in self?.audioLevel = level }
-        }
-        Self.installAudioTap(
-            on: inputNode,
-            micFormat: micFormat,
-            targetFormat: optimalFormat,
-            continuation: cont,
-            levelUpdater: levelUpdater,
-            stats: audioStats
-        )
-
-        // Suspect call #2: AVAudioEngine.start() is documented as fast
-        // but does sync hardware setup under the hood. On macOS 26 with
-        // certain Bluetooth audio devices it has been reported to hang
-        // briefly. Time it so any future wedge here is visible.
-        let engineStart = Date()
-        try engine.start()
-        let engineMs = Int(Date().timeIntervalSince(engineStart) * 1000)
-        Logger.shared.log("DICT[\(traceID)]: AVAudioEngine.start (\(engineMs)ms)")
-
-        // Subscribe to configuration-change notifications BEFORE marking
-        // isRecording=true. Mid-recording device disconnect (Bluetooth
-        // headphones, USB mic) is a known macOS 26 silent-fail mode —
-        // engine continues but buffers are empty. We abort + log so the
-        // failure shows up instead of producing a mysterious empty
-        // transcript. Observer is per-recording (registered here, removed
-        // in stop/cleanup) so we don't accumulate stale subscriptions.
-        // Observer block intentionally @Sendable + nonisolated dispatch
-        // back to MainActor — the notification fires from AVFoundation's
-        // own queue, same isolation pattern as the TCC fix.
-        let abortTraceID = traceID
-        audioConfigObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange,
-            object: engine,
-            queue: nil
-        ) { @Sendable [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.isRecording else { return }
-                Logger.shared.log("DICT[\(abortTraceID)]: audio configuration changed (device unplugged?) — aborting")
-                self.cleanup()
-                self.onAudioConfigAbort?()
-            }
-        }
-
-        isRecording = true
-        recordingSetupComplete = true
-
-        let setupMs = Int(Date().timeIntervalSince(startTime) * 1000)
-        Logger.shared.log("DICT[\(traceID)]: LIVE (total setup \(setupMs)ms)")
     }
 
     // MARK: - Stop & Return Text
@@ -411,28 +415,27 @@ public final class StreamingTranscriber: ObservableObject {
         let stopTime = Date()
         let duration = recordingStartTime.map { stopTime.timeIntervalSince($0) } ?? 0
 
-        // Stop audio engine (no more new audio) but keep analyzer running briefly
-        // so it can process any remaining buffered audio
-        audioEngine?.stop()
-        audioEngine?.inputNode.removeTap(onBus: 0)
-        audioEngine = nil
-        Logger.shared.log("DICT[\(traceID)]: audio stopped, waiting for engine to catch up...")
-
-        // Wait for the analyzer to finish buffered audio — but bail out as
-        // soon as the text stabilises. The prior implementation captured
-        // `textBefore` once before the loop and broke the moment text
-        // differed from it, which meant after a single change we'd wait
-        // the full 800ms. Now we update the baseline each tick and break
-        // as soon as we see two consecutive identical samples (~100ms).
-        var prior = liveText
-        for _ in 0..<16 {
-            try? await Task.sleep(for: .milliseconds(50))
-            let current = liveText
-            if !current.isEmpty && current == prior {
-                break
-            }
-            prior = current
-        }
+        let tailMs = AppSettings.shared.dictationTailMs
+        let analyzerRef = analyzer
+        let resultsRef = resultsTask
+        Logger.shared.log("DICT[\(traceID)]: key up, tail \(tailMs)ms then finalize")
+        let outcome = await DictationStop.run(tailMs: tailMs, steps: .init(
+            sleep: { ms in try? await Task.sleep(for: .milliseconds(ms)) },
+            stopAudio: { [weak self] in
+                self?.audioEngine?.stop()
+                self?.audioEngine?.inputNode.removeTap(onBus: 0)
+                self?.audioEngine = nil
+            },
+            finishInput: { [weak self] in
+                self?.continuation?.finish()
+                self?.continuation = nil
+            },
+            finalize: { try await analyzerRef?.finalizeAndFinishThroughEndOfInput() },
+            awaitResults: { _ = try? await resultsRef?.value }
+        ))
+        let finalizeState = outcome.finalizedInTime ? "done" : "timed out/failed (\(outcome.finalizeError ?? "timeout"))"
+        let sinceKeyUpMs = Int(Date().timeIntervalSince(stopTime) * 1000)
+        Logger.shared.log("DICT[\(traceID)]: finalize \(finalizeState) \(sinceKeyUpMs)ms after key up")
 
         // Now grab the final text
         let finalText = liveText.isEmpty ? nil : liveText
@@ -486,6 +489,106 @@ public final class StreamingTranscriber: ObservableObject {
         Logger.shared.log("DICT[\(traceID)]: stopRecording done in \(totalMs)ms (\(String(format: "%.1f", duration))s audio, \(summary))")
 
         return finalText
+    }
+
+    // MARK: - File replay (tests and latency measurement)
+
+    public enum ReplayStop: Sendable {
+        /// The pre-fix stop: no finalize, poll liveText until two equal samples.
+        case legacyPoll
+        /// The shipped stop: finish input, finalize through end of input, await the final result.
+        case finalize
+    }
+
+    public struct ReplayResult: Sendable {
+        public let text: String
+        /// Time from "key up" (all audio fed) to the text being returned.
+        public let msAfterRelease: Int
+        public let finalizedInTime: Bool
+    }
+
+    /// Runs an audio file through the real DictationTranscriber as if the key
+    /// came up at the end of the file, then stops with the chosen strategy.
+    /// The last word ends at the release point, which is the failing case.
+    /// `micLagMs` models audio still in the mic path at key-up: those frames
+    /// reach the analyzer only if the stop keeps capturing (`tailMs`).
+    public func replay(fileURL: URL, stop: ReplayStop, tailMs: Int = 0, micLagMs: Int = 0) async throws -> ReplayResult {
+        let file = try AVAudioFile(forReading: fileURL)
+        let transcriber = DictationTranscriber(locale: Locale(identifier: "en-US"), preset: .progressiveLongDictation)
+        guard let target = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber], considering: file.processingFormat) else {
+            throw NSError(domain: "Katib.replay", code: 1, userInfo: [NSLocalizedDescriptionKey: "no analyzer audio format"])
+        }
+        let (stream, cont) = AsyncStream.makeStream(of: AnalyzerInput.self)
+        let analyzer = SpeechAnalyzer(inputSequence: stream, modules: [transcriber])
+        liveText = ""
+        currentTranscriber = transcriber
+        self.analyzer = analyzer
+        continuation = cont
+        resultsTask = startResultsTask(transcriber: transcriber, traceID: "replay", startTime: Date())
+
+        let converter = AVAudioConverter(from: file.processingFormat, to: target)
+        let chunk: AVAudioFrameCount = 4096
+        let rate = file.processingFormat.sampleRate
+        let lagFrames = AVAudioFramePosition(Double(micLagMs) / 1000 * rate)
+        let tailFrames = AVAudioFramePosition(Double(tailMs) / 1000 * rate)
+        func feed(upTo limit: AVAudioFramePosition) throws {
+        while file.framePosition < min(file.length, limit) {
+            guard let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: chunk) else { break }
+            try file.read(into: buf, frameCount: chunk)
+            if buf.frameLength == 0 { break }
+            if let converter, target != file.processingFormat {
+                let cap = AVAudioFrameCount(Double(buf.frameLength) * target.sampleRate / file.processingFormat.sampleRate) + 16
+                guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: cap) else { break }
+                var err: NSError?
+                nonisolated(unsafe) var supplied = false
+                converter.convert(to: out, error: &err) { _, status in
+                    if supplied { status.pointee = .noDataNow; return nil }
+                    supplied = true
+                    status.pointee = .haveData
+                    return buf
+                }
+                if let err { throw err }
+                cont.yield(AnalyzerInput(buffer: out))
+            } else {
+                cont.yield(AnalyzerInput(buffer: buf))
+            }
+        }
+        }
+        try feed(upTo: file.length - lagFrames)
+
+        // Key up.
+        let release = Date()
+        var finalized = false
+        switch stop {
+        case .legacyPoll:
+            var prior = liveText
+            for _ in 0..<16 {
+                try? await Task.sleep(for: .milliseconds(50))
+                let current = liveText
+                if !current.isEmpty && current == prior { break }
+                prior = current
+            }
+        case .finalize:
+            let resultsRef = resultsTask
+            let outcome = await DictationStop.run(tailMs: tailMs, steps: .init(
+                sleep: { ms in try? await Task.sleep(for: .milliseconds(ms)) },
+                // The tail has elapsed: the lagging frames reached the analyzer meanwhile.
+                stopAudio: { try? feed(upTo: file.framePosition + lagFrames + tailFrames) },
+                finishInput: { cont.finish() },
+                finalize: { try await analyzer.finalizeAndFinishThroughEndOfInput() },
+                awaitResults: { _ = try? await resultsRef?.value }
+            ))
+            finalized = outcome.finalizedInTime
+        }
+        let text = liveText
+        let ms = Int(Date().timeIntervalSince(release) * 1000)
+        cont.finish()
+        resultsTask?.cancel()
+        resultsTask = nil
+        currentTranscriber = nil
+        self.analyzer = nil
+        continuation = nil
+        return ReplayResult(text: text, msAfterRelease: ms, finalizedInTime: finalized)
     }
 
     private func cleanup() {

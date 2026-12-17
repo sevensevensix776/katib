@@ -19,6 +19,7 @@ public final class AppSettings: ObservableObject {
     private enum Keys {
         static let hotkeySide = "hotkeySide"
         static let playFeedbackSounds = "playFeedbackSounds"
+        static let dictationTailMs = "dictationTailMs"
         static let showLiveIndicator = "showLiveIndicator"
         static let checkForUpdates = "checkForUpdates"
         // Old name kept so existing installs keep their choice.
@@ -154,6 +155,12 @@ public final class AppSettings: ObservableObject {
 
     @Published public var playFeedbackSounds: Bool {
         didSet { defaults.set(playFeedbackSounds, forKey: Keys.playFeedbackSounds) }
+    }
+
+    /// Milliseconds the mic keeps recording after key-up, so the last syllable
+    /// still in the mic path is not cut off. 0 turns the tail off.
+    @Published public var dictationTailMs: Int {
+        didSet { defaults.set(dictationTailMs, forKey: Keys.dictationTailMs) }
     }
 
     @Published public var showLiveIndicator: Bool {
@@ -455,6 +462,7 @@ public final class AppSettings: ObservableObject {
             self.hotkeySide = .rightOption
         }
         self.playFeedbackSounds = defaults.object(forKey: Keys.playFeedbackSounds) as? Bool ?? true
+        self.dictationTailMs = min(max(defaults.object(forKey: Keys.dictationTailMs) as? Int ?? 250, 0), 1000)
         self.showLiveIndicator = defaults.object(forKey: Keys.showLiveIndicator) as? Bool ?? true
         self.checkForUpdates = defaults.object(forKey: Keys.checkForUpdates) as? Bool ?? true
         self.syncPluginDictionaries = defaults.object(forKey: Keys.syncPluginDictionaries) as? Bool ?? true
