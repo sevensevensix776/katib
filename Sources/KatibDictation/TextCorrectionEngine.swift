@@ -110,7 +110,15 @@ public final class TextCorrectionEngine: ObservableObject {
     /// corrections plus the plugin layer.
     public var recognitionTerms: [String] {
         Self.recognitionTerms(phonetic: corrections.phonetic.merging(pluginSet.phonetic) { a, _ in a },
-                              ranked: [pluginSet.dictionary, corrections.dictionary])
+                              ranked: Self.rankedDictionaries(plugin: pluginSet, merged: corrections, base: baseSet))
+    }
+
+    /// Dictionary tiers in slot order: plugin jargon, then what the user added
+    /// or changed (words they chose and say), then the rest. Without the middle
+    /// tier the 100 slots fill alphabetically from bundled and auto-learned
+    /// words, and the user's own terms after "C" never reach the recognizer.
+    nonisolated static func rankedDictionaries(plugin: CorrectionSet, merged: CorrectionSet, base: CorrectionSet) -> [[String: String]] {
+        [plugin.dictionary, userLayer(merged: merged, base: base).dictionary, merged.dictionary]
     }
 
     /// Phonetic targets first (each is a word the recognizer already got wrong),

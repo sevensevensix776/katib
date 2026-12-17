@@ -233,6 +233,15 @@ final class TextCorrectionEngineTests: XCTestCase {
         XCTAssertEqual(t, ["776", "ZEPHYR"])
     }
 
+    func testUserAddedTermsOutrankBundledAndLearnedOnes() {
+        var base = CorrectionSet()
+        for i in 0..<5 { base.dictionary["a\(i)"] = "Aardvark\(i)" }   // sorts before the user's word
+        var merged = base
+        merged.dictionary["zed"] = "Zedword"                          // user's own term
+        let tiers = TextCorrectionEngine.rankedDictionaries(plugin: CorrectionSet(), merged: merged, base: base)
+        XCTAssertEqual(TextCorrectionEngine.recognitionTerms(phonetic: [:], ranked: tiers, limit: 1), ["Zedword"])
+    }
+
     func testRecognitionTermsAreCapped() {
         var dict: [String: String] = [:]
         for i in 0..<150 { dict["w\(i)"] = "Word\(i)" }
