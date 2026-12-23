@@ -63,6 +63,7 @@ struct MenuBarView: View {
                 copyLast: copyLast,
                 pasteAgain: onRePasteLast,
                 undo: onUndoLast,
+                restart: { AppRelaunch.relaunch() },
                 quit: { NSApplication.shared.terminate(nil) }
             ),
             clipboardOpen: Binding(get: { clipboardOpen }, set: { clipboardOpen = $0; Self.persistClipboardOpen($0) }),

@@ -96,6 +96,13 @@ extension AppDelegate {
         CommandRegistry.shared.register(SettingsPaneCommands.systemSettingsCommands())
         CommandRegistry.shared.register([
             KatibCommand(
+                id: "katib.restart",
+                title: "Restart Katib",
+                keywords: ["relaunch", "reopen", "stuck", "shortcuts"],
+                symbol: "arrow.clockwise",
+                section: .general
+            ) { AppRelaunch.relaunch() },
+            KatibCommand(
                 id: "katib.quit",
                 title: "Quit Katib",
                 keywords: ["exit", "close"],

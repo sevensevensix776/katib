@@ -81,6 +81,8 @@ public final class HotkeyTapRouter: @unchecked Sendable {
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var watchdogTimer: CFRunLoopTimer?
+    /// Tap thread only. Survives a rebuild, so its limits hold.
+    nonisolated(unsafe) private var deafness: DeafTapDetector?
     private var tapRunLoop: CFRunLoop?
     private let tapReady = DispatchSemaphore(value: 0)
 
@@ -375,6 +377,7 @@ public final class HotkeyTapRouter: @unchecked Sendable {
     /// `CGEventTapIsEnabled` check + a `tapEnable` if needed.
     private func startWatchdog() {
         guard watchdogTimer == nil else { return }
+        if deafness == nil { deafness = DeafTapDetector(now: ProcessInfo.processInfo.systemUptime) }
         let timer = CFRunLoopTimerCreateWithHandler(
             kCFAllocatorDefault,
             CFAbsoluteTimeGetCurrent() + 2.0,
@@ -385,6 +388,11 @@ public final class HotkeyTapRouter: @unchecked Sendable {
             if !CGEvent.tapIsEnabled(tap: tap) {
                 Logger.shared.log("HotkeyTapRouter: watchdog re-enabling disabled tap")
                 CGEvent.tapEnable(tap: tap, enable: true)
+            }
+            let sincePress = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown)
+            if self.deafness?.shouldRebuild(now: ProcessInfo.processInfo.systemUptime, sincePress: sincePress) == true {
+                Logger.shared.log("HotkeyTapRouter: keys pressed but none heard, rebuilding the tap")
+                self.recycleTap()
             }
         }
         CFRunLoopAddTimer(CFRunLoopGetCurrent(), timer, .commonModes)
@@ -423,6 +431,7 @@ public final class HotkeyTapRouter: @unchecked Sendable {
         }
 
         guard type == .keyDown else { return Unmanaged.passRetained(event) }
+        deafness?.heardKey(at: ProcessInfo.processInfo.systemUptime)
 
         // Snapshot state under the lock — keep the critical section tight,
         // do all dispatch outside the lock.

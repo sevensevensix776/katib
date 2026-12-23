@@ -50,12 +50,14 @@ public struct PopoverLedgerActions {
     public var copyLast: () -> Void
     public var pasteAgain: () -> Void
     public var undo: () -> Void
+    public var restart: () -> Void
     public var quit: () -> Void
     public init(openSettings: @escaping () -> Void = {}, openCorrections: @escaping () -> Void = {},
                 copyLast: @escaping () -> Void = {}, pasteAgain: @escaping () -> Void = {},
-                undo: @escaping () -> Void = {}, quit: @escaping () -> Void = {}) {
+                undo: @escaping () -> Void = {},
+                restart: @escaping () -> Void = {}, quit: @escaping () -> Void = {}) {
         self.openSettings = openSettings; self.openCorrections = openCorrections
-        self.copyLast = copyLast; self.pasteAgain = pasteAgain; self.undo = undo; self.quit = quit
+        self.copyLast = copyLast; self.pasteAgain = pasteAgain; self.undo = undo; self.restart = restart; self.quit = quit
     }
 }
 
@@ -210,6 +212,10 @@ public struct PopoverLedgerView<Banners: View, ClipboardBody: View>: View {
         HStack(spacing: 8) {
             Spacer()
             Label776("Hold \(data.hotkeyName)", size: 9.5, color: p.muted)
+            Button(action: actions.restart) { Label776("Restart", size: 9.5, color: p.ink) }
+                .buttonStyle(.plain).padding(.leading, 10)
+                .help("Shortcuts or dictation stuck? This closes Katib and opens it again.")
+                .accessibilityLabel("Restart Katib")
             Button(action: actions.quit) { Label776("Quit", size: 9.5, color: p.ink) }
                 .buttonStyle(.plain).padding(.leading, 10)
                 .keyboardShortcut("q", modifiers: .command)

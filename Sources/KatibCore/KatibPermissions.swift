@@ -156,14 +156,15 @@ public struct KatibPermission: Identifiable, Equatable, Sendable {
 }
 
 /// Quit and open Katib again. A Screen Recording grant applies only to a new
-/// process. `open` waits for this one to exit (the single-instance lock) via
-/// the short sleep.
+/// process. The shell waits for this one
+/// to exit (the single-instance lock), up to 10 s, then opens the new one.
 public enum AppRelaunch {
     @MainActor
     public static func relaunch() {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
-        task.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        task.arguments = ["-c", "for _ in $(seq 50); do kill -0 $1 2>/dev/null || break; sleep 0.2; done; /usr/bin/open \"$0\"",
+                          Bundle.main.bundlePath, String(ProcessInfo.processInfo.processIdentifier)]
         try? task.run()
         NSApp.terminate(nil)
     }

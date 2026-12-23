@@ -144,6 +144,10 @@ extension AppDelegate: NSPopoverDelegate {
 
         menu.addItem(.separator())
 
+        let restart = NSMenuItem(title: "Restart Katib", action: #selector(restartFromMenu), keyEquivalent: "")
+        restart.target = self
+        menu.addItem(restart)
+
         let quit = NSMenuItem(title: "Quit Katib", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
 
@@ -156,5 +160,6 @@ extension AppDelegate: NSPopoverDelegate {
     @objc func captureFromMenu() { screenshotManager.startCapture() }
     @objc func openSettingsFromMenu() { openSettingsWindow() }
     @objc func openManagePermissionsFromMenu() { openManagePermissionsWindow() }
+    @objc func restartFromMenu() { AppRelaunch.relaunch() }
     @objc func openCorrectionsFromMenu() { openCorrectionsWindow() }
 }
