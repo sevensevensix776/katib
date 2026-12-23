@@ -18,6 +18,7 @@ public final class WindowHotkeys {
     private var eventHandler: EventHandlerRef?
     private let signature: OSType = 0x4b545750 // "KTWP"
     private var nextID: UInt32 = 1000
+    private var lastFired: (action: WindowAction, at: TimeInterval)?
     private var idToAction: [UInt32: WindowAction] = [:]
 
     private init() {
@@ -53,6 +54,10 @@ public final class WindowHotkeys {
                     Logger.shared.log("WindowHotkeys: fired for unknown id=\(hotKeyID.id)")
                     return noErr
                 }
+                // Both registrations can answer one press; two moves would send a window two displays over.
+                let now = ProcessInfo.processInfo.systemUptime
+                guard me.lastFired?.action != action || now - (me.lastFired?.at ?? 0) > 0.05 else { return noErr }
+                me.lastFired = (action, now)
                 Logger.shared.log("WindowHotkeys: fired for \(action.rawValue)")
                 Task { @MainActor in
                     WindowManager.shared.perform(action)
