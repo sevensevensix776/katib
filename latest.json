@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
-  "url": "https://github.com/sevensevensix776/katib/releases/tag/v2.4.0",
-  "notes": "Window shortcuts keep working when macOS blocks key presses. Dictation no longer cuts off your last word. New Restart icon."
+  "version": "2.4.1",
+  "url": "https://github.com/sevensevensix776/katib/releases/tag/v2.4.1",
+  "notes": "Fixes Command+Space, which did nothing in 2.4.0."
 }
