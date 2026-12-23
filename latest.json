@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
-  "url": "https://github.com/sevensevensix776/katib/releases/tag/v2.3.0",
-  "notes": "Every permission on one Manage Permissions sheet, with Grant buttons that open the right pane. The menu bar popover is now a ledger of words and time saved."
+  "version": "2.4.0",
+  "url": "https://github.com/sevensevensix776/katib/releases/tag/v2.4.0",
+  "notes": "Window shortcuts keep working when macOS blocks key presses. Dictation no longer cuts off your last word. New Restart icon."
 }
