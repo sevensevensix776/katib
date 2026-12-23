@@ -103,6 +103,13 @@ struct MenuBarView: View {
     @ViewBuilder
     private var permissionStack: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if HotkeyTapRouter.shared.keysBlocked {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label776("Your Mac is blocking shortcuts", color: p.purpleText)
+                    Text("Log out and back in to clear it.")
+                        .font(Type776.font(11.5)).foregroundColor(p.muted)
+                }
+            }
             if !hotkeyManager.hasAccessibilityPermission {
                 permissionRow(
                     label: "Accessibility access required",

@@ -160,6 +160,12 @@ public struct PopoverLedgerView<Banners: View, ClipboardBody: View>: View {
             .help("Settings")
             .accessibilityLabel("Open Katib settings")
             .keyboardShortcut(",", modifiers: .command)
+            Button(action: actions.restart) {
+                Image(systemName: "arrow.clockwise").font(.system(size: 12)).foregroundColor(p.muted)
+            }
+            .buttonStyle(.plain)
+            .help("Restart Katib")
+            .accessibilityLabel("Restart Katib")
         }
     }
 
@@ -212,10 +218,6 @@ public struct PopoverLedgerView<Banners: View, ClipboardBody: View>: View {
         HStack(spacing: 8) {
             Spacer()
             Label776("Hold \(data.hotkeyName)", size: 9.5, color: p.muted)
-            Button(action: actions.restart) { Label776("Restart", size: 9.5, color: p.ink) }
-                .buttonStyle(.plain).padding(.leading, 10)
-                .help("Shortcuts or dictation stuck? This closes Katib and opens it again.")
-                .accessibilityLabel("Restart Katib")
             Button(action: actions.quit) { Label776("Quit", size: 9.5, color: p.ink) }
                 .buttonStyle(.plain).padding(.leading, 10)
                 .keyboardShortcut("q", modifiers: .command)

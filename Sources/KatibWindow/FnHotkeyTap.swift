@@ -47,6 +47,7 @@ public final class FnHotkeyTap {
             WindowManager.shared.perform(action)
         }
         tokensByAction[action] = token
+        WindowHotkeys.shared.bind(action, keyCode: keyCode, modifiers: modifiers)
 
         // For fn-remapped keys, also register the variant WITHOUT the fn
         // bit so a dedicated Home/End key on a desktop keyboard triggers
@@ -59,12 +60,14 @@ public final class FnHotkeyTap {
     }
 
     public func unregister(_ action: WindowAction) {
+        WindowHotkeys.shared.unbind(action)
         if let token = tokensByAction.removeValue(forKey: action) {
             HotkeyTapRouter.shared.remove(token)
         }
     }
 
     public func unregisterAll() {
+        WindowHotkeys.shared.unbindAll()
         for token in tokensByAction.values {
             HotkeyTapRouter.shared.remove(token)
         }

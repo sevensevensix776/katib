@@ -7,16 +7,14 @@ import KatibCore
 /// presses to `WindowManager`. Bindings come from `AppSettings`; changing a
 /// binding re-registers just that row.
 ///
-/// Why Carbon and not the CGEvent tap: Carbon cleanly intercepts (so the
-/// target app doesn't see the keystroke) and supports every modifier
-/// permutation we care about. The dictation CGEvent tap is listen-only and
-/// won't help here.
+/// The backup for `FnHotkeyTap`, which owns the same bindings. When macOS turns on secure input it hides key presses
+/// from every event tap, but still delivers registered hotkeys. The login screen can leave that on after an unlock
+/// (2026-12-22: every resize shortcut was dead). While the tap works it consumes the key, so this never doubles it.
 @MainActor
 public final class WindowHotkeys {
     public static let shared = WindowHotkeys()
 
-    private var registrations: [WindowAction: EventHotKeyRef] = [:]
-    private var handlers: [UInt32: EventHotKeyRef] = [:]
+    private var registrations: [WindowAction: [EventHotKeyRef]] = [:]
     private var eventHandler: EventHandlerRef?
     private let signature: OSType = 0x4b545750 // "KTWP"
     private var nextID: UInt32 = 1000
@@ -77,25 +75,29 @@ public final class WindowHotkeys {
         unbind(action)
         guard keyCode > 0 else { return }
 
-        let id = nextID
-        nextID += 1
-        var hotKeyID = EventHotKeyID(signature: signature, id: id)
-        var ref: EventHotKeyRef?
-        let status = RegisterEventHotKey(
-            keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref
-        )
-        guard status == noErr, let ref else {
-            Logger.shared.log("WindowHotkeys: register failed for \(action.rawValue) keyCode=\(keyCode) mods=\(modifiers) (err \(status))")
-            return
+        // macOS sets the fn bit on Home, End and Page keys (fn+arrow on a laptop), and a registration without
+        // that bit never fires for them. Register both ways.
+        let plain = modifiers & ~FnHotkeyTap.fnFlag
+        for variant in [plain, plain | UInt32(kEventKeyModifierFnMask)] {
+            let id = nextID
+            nextID += 1
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(
+                keyCode, variant, EventHotKeyID(signature: signature, id: id), GetApplicationEventTarget(), 0, &ref
+            )
+            guard status == noErr, let ref else {
+                Logger.shared.log("WindowHotkeys: register failed for \(action.rawValue) keyCode=\(keyCode) mods=\(variant) (err \(status))")
+                continue
+            }
+            registrations[action, default: []].append(ref)
+            idToAction[id] = action
         }
-        registrations[action] = ref
-        idToAction[id] = action
         Logger.shared.log("WindowHotkeys: bound \(action.rawValue) keyCode=\(keyCode) mods=\(modifiers)")
     }
 
     public func unbind(_ action: WindowAction) {
-        if let ref = registrations.removeValue(forKey: action) {
-            UnregisterEventHotKey(ref)
+        if let refs = registrations.removeValue(forKey: action) {
+            refs.forEach { UnregisterEventHotKey($0) }
             idToAction = idToAction.filter { _, value in value != action }
         }
     }

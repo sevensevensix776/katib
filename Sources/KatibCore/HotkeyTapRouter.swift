@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Foundation
 import AppKit
 import os
@@ -83,6 +84,9 @@ public final class HotkeyTapRouter: @unchecked Sendable {
     private var watchdogTimer: CFRunLoopTimer?
     /// Tap thread only. Survives a rebuild, so its limits hold.
     nonisolated(unsafe) private var deafness: DeafTapDetector?
+    /// macOS is keeping key presses from every app (secure input) and shortcuts were missed. The login screen can
+    /// leave this on after an unlock (2026-12-22); only logging out clears it.
+    public private(set) nonisolated(unsafe) var keysBlocked = false
     private var tapRunLoop: CFRunLoop?
     private let tapReady = DispatchSemaphore(value: 0)
 
@@ -389,8 +393,14 @@ public final class HotkeyTapRouter: @unchecked Sendable {
                 Logger.shared.log("HotkeyTapRouter: watchdog re-enabling disabled tap")
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
+            if self.keysBlocked, !IsSecureEventInputEnabled() { self.keysBlocked = false }
             let sincePress = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown)
             if self.deafness?.shouldRebuild(now: ProcessInfo.processInfo.systemUptime, sincePress: sincePress) == true {
+                if IsSecureEventInputEnabled() {
+                    Logger.shared.log("HotkeyTapRouter: macOS is blocking keys (secure input), a rebuild cannot help")
+                    self.keysBlocked = true
+                    return
+                }
                 Logger.shared.log("HotkeyTapRouter: keys pressed but none heard, rebuilding the tap")
                 self.recycleTap()
             }
