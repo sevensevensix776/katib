@@ -64,7 +64,7 @@ set -e
 APP_NAME="Katib"
 BUNDLE_ID="com.sevensevensix.katib"
 TEAM_ID="${KATIB_TEAM_ID:-4HUZT3VWKU}"   # 776 Management, LLC.
-VERSION="2.4.0"
+VERSION="2.4.1"
 
 RELEASE=0
 LAUNCH=0

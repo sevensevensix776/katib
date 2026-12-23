@@ -77,9 +77,15 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
                                  eventKind: UInt32(kEventHotKeyPressed))
         let status = InstallEventHandler(
             GetApplicationEventTarget(),
-            { _, _, userData in
-                guard let userData else { return noErr }
+            { _, event, userData in
+                guard let event, let userData else { return OSStatus(eventNotHandledErr) }
                 let c = Unmanaged<CommandPaletteController>.fromOpaque(userData).takeUnretainedValue()
+                // Every Carbon handler in the app sees every hotkey: take ours, pass the rest on.
+                var id = EventHotKeyID()
+                guard GetEventParameter(event, OSType(kEventParamDirectObject), OSType(typeEventHotKeyID), nil,
+                                        MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
+                      id.signature == c.signature else { return OSStatus(eventNotHandledErr) }
+                Logger.shared.log("Command palette: hotkey fired")
                 Task { @MainActor in c.toggle() }
                 return noErr
             },

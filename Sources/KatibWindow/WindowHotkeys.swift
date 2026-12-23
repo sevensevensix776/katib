@@ -33,7 +33,7 @@ public final class WindowHotkeys {
         let status = InstallEventHandler(
             GetApplicationEventTarget(),
             { _, event, userData in
-                guard let event, let userData else { return noErr }
+                guard let event, let userData else { return OSStatus(eventNotHandledErr) }
                 let me = Unmanaged<WindowHotkeys>.fromOpaque(userData).takeUnretainedValue()
                 var hotKeyID = EventHotKeyID()
                 guard GetEventParameter(
@@ -44,12 +44,12 @@ public final class WindowHotkeys {
                     MemoryLayout<EventHotKeyID>.size,
                     nil,
                     &hotKeyID
-                ) == noErr else { return noErr }
+                ) == noErr else { return OSStatus(eventNotHandledErr) }
 
                 // Other Katib Carbon managers' handlers also receive this
                 // event; filter by our signature so we only fire on our
-                // own registrations.
-                guard hotKeyID.signature == me.signature else { return noErr }
+                // own registrations. "Not handled" passes it on: noErr here ate ⌘Space in 2.4.0.
+                guard hotKeyID.signature == me.signature else { return OSStatus(eventNotHandledErr) }
                 guard let action = me.idToAction[hotKeyID.id] else {
                     Logger.shared.log("WindowHotkeys: fired for unknown id=\(hotKeyID.id)")
                     return noErr
